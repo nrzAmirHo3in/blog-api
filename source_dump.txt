@@ -1,5 +1,5 @@
 ================================================
-DUMP SOURCE CODE - 2026-08-16 13:24:41
+DUMP SOURCE CODE - 2026-08-16 13:33:49
 Project: blog-api
 Path: /home/amirho3in/project/blog-api
 ================================================
@@ -49,7 +49,9 @@ Path: /home/amirho3in/project/blog-api
 |       `-- AppServiceProvider.php
 |-- bootstrap
 |   |-- cache
-|   |   `-- .gitignore
+|   |   |-- .gitignore
+|   |   |-- packages.php
+|   |   `-- services.php
 |   |-- app.php
 |   `-- providers.php
 |-- config
@@ -67,6 +69,7 @@ Path: /home/amirho3in/project/blog-api
 |   `-- session.php
 |-- database
 |   |-- factories
+|   |   |-- PostFactory.php
 |   |   `-- UserFactory.php
 |   |-- migrations
 |   |   |-- 0001_01_01_000000_create_users_table.php
@@ -76,7 +79,9 @@ Path: /home/amirho3in/project/blog-api
 |   |   |-- 2026_08_15_174517_create_email_verification_codes_table.php
 |   |   `-- 2026_08_16_100000_create_posts_table.php
 |   |-- seeders
-|   |   `-- DatabaseSeeder.php
+|   |   |-- DatabaseSeeder.php
+|   |   |-- PostSeeder.php
+|   |   `-- UserSeeder.php
 |   |-- database.sqlite
 |   `-- .gitignore
 |-- lang
@@ -120,7 +125,7 @@ Path: /home/amirho3in/project/blog-api
 |-- README.md
 `-- source_dump.txt
 
-34 directories, 78 files
+34 directories, 83 files
 
 ================================================
 📄 FILE: .editorconfig
@@ -258,7 +263,7 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
-
+source_dump.txt
 ================================================
 📄 FILE: LICENSE
 ================================================
@@ -12487,6 +12492,68 @@ return [
 *.sqlite*
 
 ================================================
+📄 FILE: database/factories/PostFactory.php
+================================================
+<?php
+
+namespace Database\Factories;
+
+use App\Enums\PostStatus;
+use App\Models\Post;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
+
+/**
+ * @extends Factory<Post>
+ */
+class PostFactory extends Factory
+{
+    protected $model = Post::class;
+
+    public function definition(): array
+    {
+        $title = fake()->unique()->sentence(rand(3, 7));
+        $status = fake()->randomElement(PostStatus::cases());
+
+        return [
+            'user_id'      => User::factory(),
+            'title'        => $title,
+            'slug'         => Str::slug($title) . '-' . Str::lower(Str::random(5)),
+            'content'      => fake()->paragraphs(rand(3, 8), true),
+            'excerpt'      => fake()->optional(0.7)->text(300),
+            'image'        => null,
+            'status'       => $status,
+            'published_at' => $status === PostStatus::Published
+                ? fake()->dateTimeBetween('-3 months', 'now')
+                : null,
+        ];
+    }
+
+    /**
+     * پست منتشرشده
+     */
+    public function published(): static
+    {
+        return $this->state(fn () => [
+            'status'       => PostStatus::Published,
+            'published_at' => fake()->dateTimeBetween('-3 months', 'now'),
+        ]);
+    }
+
+    /**
+     * پست پیش‌نویس
+     */
+    public function draft(): static
+    {
+        return $this->state(fn () => [
+            'status'       => PostStatus::Draft,
+            'published_at' => null,
+        ]);
+    }
+}
+
+================================================
 📄 FILE: database/factories/UserFactory.php
 ================================================
 <?php
@@ -12800,25 +12867,93 @@ return new class extends Migration
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $this->call([
+            UserSeeder::class,
+            PostSeeder::class,
         ]);
+    }
+}
+
+================================================
+📄 FILE: database/seeders/PostSeeder.php
+================================================
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Post;
+use App\Models\User;
+use Illuminate\Database\Seeder;
+
+class PostSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $users = User::all();
+
+        // اگر کاربری وجود ندارد، ابتدا یک کاربر بساز
+        if ($users->isEmpty()) {
+            $users = collect([User::factory()->create()]);
+        }
+
+        foreach ($users as $user) {
+            // ۳ تا ۶ پست منتشرشده برای هر کاربر
+            Post::factory()
+                ->count(rand(3, 6))
+                ->published()
+                ->for($user)
+                ->create();
+
+            // ۱ تا ۳ پیش‌نویس برای هر کاربر
+            Post::factory()
+                ->count(rand(1, 3))
+                ->draft()
+                ->for($user)
+                ->create();
+        }
+    }
+}
+
+================================================
+📄 FILE: database/seeders/UserSeeder.php
+================================================
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\User;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
+
+class UserSeeder extends Seeder
+{
+    public function run(): void
+    {
+        // ---------- کاربر اصلی تست ----------
+        User::factory()->create([
+            'name'              => 'Test User',
+            'email'             => 'test@example.com',
+            'password'          => Hash::make('password'),
+            'email_verified_at' => now(),
+        ]);
+
+        // ---------- کاربر تأیید نشده ----------
+        User::factory()->unverified()->create([
+            'name'     => 'Unverified User',
+            'email'    => 'unverified@example.com',
+            'password' => Hash::make('password'),
+        ]);
+
+        // ---------- کاربران تصادفی ----------
+        User::factory()
+            ->count(8)
+            ->create();
     }
 }
 
