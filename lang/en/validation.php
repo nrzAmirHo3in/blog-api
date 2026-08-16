@@ -25,5 +25,9 @@ return [
         'password'              => 'password',
         'password_confirmation' => 'password confirmation',
         'code'                  => 'verification code',
+        'title'                 => 'title',
+        'content'               => 'content',
+        'excerpt'               => 'excerpt',
+        'image'                 => 'image',
     ],
 ];

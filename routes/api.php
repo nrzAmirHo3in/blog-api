@@ -2,7 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\EmailVerificationController;
-use Illuminate\Http\Request;
+use App\Http\Controllers\PostController;
 use Illuminate\Support\Facades\Route;
 
 
@@ -19,6 +19,19 @@ Route::prefix('v1')->group(function () {
         Route::prefix('email-verification')->group(function () {
             Route::post('/send', [EmailVerificationController::class, 'sendCode']);
             Route::post('/verify', [EmailVerificationController::class, 'verify']);
+        });
+
+        // Posts
+        Route::prefix('posts')->group(function () {
+            Route::get('/me', [PostController::class, 'index']);
+            Route::get('/published', [PostController::class, 'published']);
+            Route::get('/draft', [PostController::class, 'drafts']);
+
+            Route::post('/', [PostController::class, 'store']);
+            Route::put('/{post}', [PostController::class, 'update']);
+            Route::delete('/{post}', [PostController::class, 'destroy']);
+            Route::post('/{post}/publish', [PostController::class, 'publish']);
+            Route::post('/{post}/draft', [PostController::class, 'unpublish']);
         });
     });
 });

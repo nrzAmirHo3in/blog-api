@@ -20,6 +20,15 @@ return [
     'too_many_attempts'         => 'تعداد تلاش‌های شما بیش از حد مجاز است. لطفاً کد جدید درخواست دهید.',
     'invalid_code'              => 'کد تأیید اشتباه است. :remaining تلاش باقی مانده است.',
 
+    // Posts
+    'post_created'             => 'پست با موفقیت ایجاد شد.',
+    'post_updated'             => 'پست با موفقیت به‌روزرسانی شد.',
+    'post_deleted'             => 'پست با موفقیت حذف شد.',
+    'post_published'           => 'پست با موفقیت منتشر شد.',
+    'post_unpublished'         => 'پست به پیش‌نویس‌ها منتقل شد.',
+    'post_already_published'   => 'این پست قبلاً منتشر شده است.',
+    'post_already_draft'       => 'این پست هم‌اکنون در حالت پیش‌نویس است.',
+
     // Email subject
     'verification_email_subject' => 'کد تأیید ایمیل | :app',
 ];

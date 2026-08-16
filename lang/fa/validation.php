@@ -25,5 +25,9 @@ return [
         'password'              => 'رمز عبور',
         'password_confirmation' => 'تکرار رمز عبور',
         'code'                  => 'کد تأیید',
+        'title'                 => 'عنوان',
+        'content'               => 'محتوا',
+        'excerpt'               => 'خلاصه',
+        'image'                 => 'تصویر',
     ],
 ];

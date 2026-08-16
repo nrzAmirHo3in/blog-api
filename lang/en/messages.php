@@ -20,6 +20,15 @@ return [
     'too_many_attempts'         => 'Too many attempts. Please request a new code.',
     'invalid_code'              => 'Invalid verification code. :remaining attempts remaining.',
 
+    // Posts
+    'post_created'             => 'Post created successfully.',
+    'post_updated'             => 'Post updated successfully.',
+    'post_deleted'             => 'Post deleted successfully.',
+    'post_published'           => 'Post published successfully.',
+    'post_unpublished'         => 'Post moved to drafts.',
+    'post_already_published'   => 'This post is already published.',
+    'post_already_draft'       => 'This post is already a draft.',
+
     // Email subject
     'verification_email_subject' => 'Email Verification Code | :app',
 ];
