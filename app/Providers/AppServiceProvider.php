@@ -23,12 +23,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Event::listen(
-            UserRegistered::class,
-            [
-                SendVerificationCodeOnRegistration::class,
-                LogUserRegistration::class,
-            ]
-        );
+        Event::listen(UserRegistered::class, SendVerificationCodeOnRegistration::class);
+        Event::listen(UserRegistered::class, LogUserRegistration::class);
     }
 }

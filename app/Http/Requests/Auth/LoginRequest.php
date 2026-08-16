@@ -21,17 +21,4 @@ class LoginRequest extends FormRequest
             'password' => ['required'],
         ];
     }
-
-    public function authenticate(): User
-    {
-        $user = User::where('email', $this->input('email'))->first();
-
-        if (! $user || ! Hash::check($this->input('password'), $user->password)) {
-            throw ValidationException::withMessages([
-                'email' => [__('messages.invalid_credentials')],
-            ]);
-        }
-
-        return $user;
-    }
 }

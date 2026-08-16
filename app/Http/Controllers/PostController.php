@@ -154,18 +154,16 @@ class PostController extends Controller
             $post->excerpt = $data['excerpt'];
         }
 
-        // آپلود تصویر جدید (جایگزین تصویر قبلی می‌شود)
-        if ($request->hasFile('image')) {
+        if (($data['remove_image'] ?? false)) {
+            if ($post->image) {
+                Storage::disk('public')->delete($post->image);
+            }
+            $post->image = null;
+        } elseif ($request->hasFile('image')) {
             if ($post->image) {
                 Storage::disk('public')->delete($post->image);
             }
             $post->image = $request->file('image')->store('posts', 'public');
-        }
-
-        // حذف تصویر با پرچم remove_image
-        if (($data['remove_image'] ?? false) && $post->image) {
-            Storage::disk('public')->delete($post->image);
-            $post->image = null;
         }
 
         $post->save();

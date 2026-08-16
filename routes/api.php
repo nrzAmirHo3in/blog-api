@@ -35,11 +35,11 @@ Route::prefix('v1')->group(function () {
             Route::post('/{post}/publish', [PostController::class, 'publish']);
             Route::post('/{post}/draft', [PostController::class, 'unpublish']);
         });
+    });
 
-        // ---------- Public Posts ----------
-        Route::prefix('posts')->group(function () {
-            Route::get('/', [PostController::class, 'index']);
-            Route::get('/{post:slug}', [PostController::class, 'show']);
-        });
+    // ---------- Public Posts ----------
+    Route::prefix('posts')->group(function () {
+        Route::get('/', [PostController::class, 'index']);
+        Route::get('/{post:slug}', [PostController::class, 'show']);
     });
 });

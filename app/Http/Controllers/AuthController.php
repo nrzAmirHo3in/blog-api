@@ -43,9 +43,7 @@ class AuthController extends Controller
 
     public function login(LoginRequest $request): JsonResponse
     {
-        $user = $request->authenticate();
         $credentials = $request->validated();
-
         if (!Auth::attempt($credentials)) {
             return (new MessageResource(__('messages.invalid_credentials')))
                 ->response()
