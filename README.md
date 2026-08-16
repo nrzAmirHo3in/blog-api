@@ -12,9 +12,8 @@ A RESTful API built with **Laravel 13** and **Sanctum** that includes user authe
 - [Installation](#installation)
 - [Configuration](#configuration)
 - [Running the Project](#running-the-project)
-- [API Documentation](#api-documentation)
+- [API Documentation](#blog-api-documentation)
 - [Endpoints Summary](#endpoints-summary)
-- [Localization (Multi-language Support)](#localization-multi-language-support)
 ---
 
 ## Features
@@ -126,8 +125,7 @@ php artisan db:seed
 ```
 
 ---
-
-## API Documentation
+## Blog API Documentation
 
 **Base URL:** `http://localhost:8000/api/v1`
 
@@ -135,18 +133,29 @@ php artisan db:seed
 
 ### Global Headers
 
-| Header | Required | Value | Description |
-|---|---|---|---|
-| `Accept` | ✅ Yes | `application/json` | All responses are JSON |
-| `Content-Type` | ✅ Yes (POST/PUT) | `application/json` | Request body format |
-| `Authorization` | ✅ Yes (protected) | `Bearer {token}` | Sanctum token |
+| Header | Value | Status |
+|---|---|---|
+| `Accept` | `application/json` | ⚙️ **Automatic** — set by server middleware, do NOT send manually |
+| `Content-Type` | `application/json` | ✅ Required for `POST` / `PUT` requests with JSON body |
+| `Content-Type` | `multipart/form-data` | ✅ Required only when uploading files |
+| `Authorization` | `Bearer {token}` | 🔒 Required for protected endpoints |
+| `Accept-Language` | `fa` or `en` | 🌐 Optional — controls response language |
+
+> **Note:** The `Accept: application/json` header is **automatically injected** by the `ForceJsonResponse` middleware on every request. You do not need to send it, and sending it has no additional effect.
+
+#### Language Priority
+
+| Priority | Source | Example |
+|---|---|---|
+| 1️⃣ | `Accept-Language` header | `Accept-Language: fa` |
+| 2️⃣ | `locale` query parameter | `?locale=fa` |
+| 3️⃣ | `APP_LOCALE` in `.env` | Default fallback |
 
 ---
 
 ### Response Format
 
-**Success responses** use this structure:
-
+**Success:**
 ```json
 {
   "data": { ... },
@@ -154,8 +163,7 @@ php artisan db:seed
 }
 ```
 
-**Error responses** use this structure:
-
+**Error:**
 ```json
 {
   "message": "Error description.",
@@ -165,13 +173,13 @@ php artisan db:seed
 
 ---
 
-### HTTP Status Codes Reference
+### HTTP Status Codes
 
 | Code | Meaning |
 |---|---|
 | `200` | OK — Success |
 | `201` | Created — Resource created |
-| `401` | Unauthorized — Invalid credentials or missing token |
+| `401` | Unauthorized — Invalid credentials or missing/invalid token |
 | `403` | Forbidden — Action not allowed |
 | `404` | Not Found — Resource not found |
 | `409` | Conflict — Resource already in desired state |
@@ -181,8 +189,6 @@ php artisan db:seed
 
 ---
 
-## Endpoints
-
 ### 1. Register
 
 Create a new user account and receive an API token.
@@ -191,38 +197,41 @@ Create a new user account and receive an API token.
 POST /api/v1/register
 ```
 
-**Headers**
+**Auth:** ❌ Not required
 
-| Header | Required | Value |
-|---|---|---|
-| `Accept` | ✅ | `application/json` |
-| `Content-Type` | ✅ | `application/json` |
+**Headers:**
 
-**Body Parameters**
+| Header | Required |
+|---|---|
+| `Content-Type: application/json` | ✅ Yes |
+
+**Body Fields:**
 
 | Field | Type | Required | Rules |
 |---|---|---|---|
-| `name` | string | ✅ | max: 255 |
-| `email` | string | ✅ | valid email, unique, max: 255 |
-| `password` | string | ✅ | min: 8 characters |
-| `password_confirmation` | string | ✅ | must match `password` |
+| `name` | string | ✅ Yes | max: 255 |
+| `email` | string | ✅ Yes | valid email, unique, max: 255 |
+| `password` | string | ✅ Yes | min: 8 characters |
+| `password_confirmation` | string | ✅ Yes | must match `password` |
 
-**Request Example**
-
-```bash
-curl -X POST http://localhost:8000/api/v1/register \
-  -H "Accept: application/json" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "John Doe",
-    "email": "john@example.com",
-    "password": "secret123",
-    "password_confirmation": "secret123"
-  }'
+**Request Example:**
+```json
+{
+  "name": "John Doe",
+  "email": "john@example.com",
+  "password": "secret123",
+  "password_confirmation": "secret123"
+}
 ```
 
-**✅ Success — `201 Created`**
+**Responses:**
 
+| Code | Reason |
+|---|---|
+| `201` | User registered successfully. Returns user object + token. |
+| `422` | Validation failed (missing fields, invalid email, password too short, confirmation mismatch, email already taken). |
+
+**Success Response:**
 ```json
 {
   "data": {
@@ -241,18 +250,7 @@ curl -X POST http://localhost:8000/api/v1/register \
 }
 ```
 
-**❌ Validation Error — `422 Unprocessable Entity`**
-
-```json
-{
-  "message": "The email has already been taken.",
-  "errors": {
-    "email": [
-      "The email has already been taken."
-    ]
-  }
-}
-```
+> **Side effect:** A 6-digit OTP verification code is automatically sent to the user's email upon registration.
 
 ---
 
@@ -264,34 +262,38 @@ Authenticate a user and receive an API token.
 POST /api/v1/login
 ```
 
-**Headers**
+**Auth:** ❌ Not required
 
-| Header | Required | Value |
-|---|---|---|
-| `Accept` | ✅ | `application/json` |
-| `Content-Type` | ✅ | `application/json` |
+**Headers:**
 
-**Body Parameters**
+| Header | Required |
+|---|---|
+| `Content-Type: application/json` | ✅ Yes |
+
+**Body Fields:**
 
 | Field | Type | Required | Rules |
 |---|---|---|---|
-| `email` | string | ✅ | valid email |
-| `password` | string | ✅ | — |
+| `email` | string | ✅ Yes | valid email format |
+| `password` | string | ✅ Yes | — |
 
-**Request Example**
-
-```bash
-curl -X POST http://localhost:8000/api/v1/login \
-  -H "Accept: application/json" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "email": "john@example.com",
-    "password": "secret123"
-  }'
+**Request Example:**
+```json
+{
+  "email": "john@example.com",
+  "password": "secret123"
+}
 ```
 
-**✅ Success — `200 OK`**
+**Responses:**
 
+| Code | Reason |
+|---|---|
+| `200` | Login successful. Returns user object + token. |
+| `401` | Invalid email or password. |
+| `422` | Validation failed (missing email or password field). |
+
+**Success Response:**
 ```json
 {
   "data": {
@@ -310,14 +312,6 @@ curl -X POST http://localhost:8000/api/v1/login \
 }
 ```
 
-**❌ Invalid Credentials — `401 Unauthorized`**
-
-```json
-{
-  "message": "Invalid credentials."
-}
-```
-
 ---
 
 ### 3. Logout 🔒
@@ -328,36 +322,27 @@ Revoke the current API token.
 POST /api/v1/logout
 ```
 
-**Headers**
+**Auth:** ✅ Required
 
-| Header | Required | Value |
-|---|---|---|
-| `Accept` | ✅ | `application/json` |
-| `Authorization` | ✅ | `Bearer {token}` |
+**Headers:**
 
-**Body Parameters** — None
+| Header | Required |
+|---|---|
+| `Authorization: Bearer {token}` | ✅ Yes |
 
-**Request Example**
+**Body Fields:** None
 
-```bash
-curl -X POST http://localhost:8000/api/v1/logout \
-  -H "Accept: application/json" \
-  -H "Authorization: Bearer 2|def456uvw..."
-```
+**Responses:**
 
-**✅ Success — `200 OK`**
+| Code | Reason |
+|---|---|
+| `200` | Token revoked successfully. |
+| `401` | Missing or invalid token. |
 
+**Success Response:**
 ```json
 {
   "message": "Logged out successfully."
-}
-```
-
-**❌ Unauthenticated — `401 Unauthorized`**
-
-```json
-{
-  "message": "Unauthenticated."
 }
 ```
 
@@ -371,25 +356,24 @@ Get the authenticated user's profile.
 GET /api/v1/profile
 ```
 
-**Headers**
+**Auth:** ✅ Required
 
-| Header | Required | Value |
-|---|---|---|
-| `Accept` | ✅ | `application/json` |
-| `Authorization` | ✅ | `Bearer {token}` |
+**Headers:**
 
-**Body Parameters** — None
+| Header | Required |
+|---|---|
+| `Authorization: Bearer {token}` | ✅ Yes |
 
-**Request Example**
+**Body Fields:** None
 
-```bash
-curl -X GET http://localhost:8000/api/v1/profile \
-  -H "Accept: application/json" \
-  -H "Authorization: Bearer 2|def456uvw..."
-```
+**Responses:**
 
-**✅ Success — `200 OK`**
+| Code | Reason |
+|---|---|
+| `200` | Returns user profile. |
+| `401` | Missing or invalid token. |
 
+**Success Response:**
 ```json
 {
   "data": {
@@ -403,52 +387,48 @@ curl -X GET http://localhost:8000/api/v1/profile \
 }
 ```
 
-**❌ Unauthenticated — `401 Unauthorized`**
-
-```json
-{
-  "message": "Unauthenticated."
-}
-```
-
 ---
 
 ### 5. Update Email 🔒
 
-Change the user's email address. This **resets** the email verification status and invalidates any pending verification codes.
+Change the user's email address. Resets verification status and invalidates pending OTP codes.
 
 ```
 PUT /api/v1/profile/email
 ```
 
-**Headers**
+**Auth:** ✅ Required
 
-| Header | Required | Value |
-|---|---|---|
-| `Accept` | ✅ | `application/json` |
-| `Content-Type` | ✅ | `application/json` |
-| `Authorization` | ✅ | `Bearer {token}` |
+**Headers:**
 
-**Body Parameters**
+| Header | Required |
+|---|---|
+| `Authorization: Bearer {token}` | ✅ Yes |
+| `Content-Type: application/json` | ✅ Yes |
+
+**Body Fields:**
 
 | Field | Type | Required | Rules |
 |---|---|---|---|
-| `email` | string | ✅ | valid email, unique (excluding current user), max: 255 |
+| `email` | string | ✅ Yes | valid email, unique (excluding current user), max: 255 |
 
-**Request Example**
-
-```bash
-curl -X PUT http://localhost:8000/api/v1/profile/email \
-  -H "Accept: application/json" \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer 2|def456uvw..." \
-  -d '{
-    "email": "newemail@example.com"
-  }'
+**Request Example:**
+```json
+{
+  "email": "newemail@example.com"
+}
 ```
 
-**✅ Success — `200 OK`**
+**Responses:**
 
+| Code | Reason |
+|---|---|
+| `200` | Email updated. Verification status reset to `false`. |
+| `403` | Email is already verified and cannot be changed. |
+| `422` | Validation failed (invalid format or email already taken by another user). |
+| `401` | Missing or invalid token. |
+
+**Success Response:**
 ```json
 {
   "data": {
@@ -463,27 +443,6 @@ curl -X PUT http://localhost:8000/api/v1/profile/email \
 }
 ```
 
-**❌ Email Already Verified — `403 Forbidden`**
-
-```json
-{
-  "message": "Your email is verified and cannot be changed."
-}
-```
-
-**❌ Validation Error — `422 Unprocessable Entity`**
-
-```json
-{
-  "message": "The email has already been taken.",
-  "errors": {
-    "email": [
-      "The email has already been taken."
-    ]
-  }
-}
-```
-
 ---
 
 ### 6. Send Verification Code 🔒
@@ -494,49 +453,33 @@ Send a 6-digit OTP code to the user's email.
 POST /api/v1/email-verification/send
 ```
 
-**Headers**
+**Auth:** ✅ Required
 
-| Header | Required | Value |
-|---|---|---|
-| `Accept` | ✅ | `application/json` |
-| `Authorization` | ✅ | `Bearer {token}` |
+**Headers:**
 
-**Body Parameters** — None
+| Header | Required |
+|---|---|
+| `Authorization: Bearer {token}` | ✅ Yes |
 
-**Request Example**
+**Body Fields:** None
 
-```bash
-curl -X POST http://localhost:8000/api/v1/email-verification/send \
-  -H "Accept: application/json" \
-  -H "Authorization: Bearer 2|def456uvw..."
-```
+**Responses:**
 
-**✅ Success — `200 OK`**
+| Code | Reason |
+|---|---|
+| `200` | Code sent successfully. |
+| `409` | Email is already verified. |
+| `429` | Cooldown active (60 seconds between requests). |
+| `401` | Missing or invalid token. |
 
+**Success Response:**
 ```json
 {
   "message": "Verification code has been sent to your email."
 }
 ```
 
-**❌ Already Verified — `409 Conflict`**
-
-```json
-{
-  "message": "Your email has already been verified."
-}
-```
-
-**❌ Cooldown Active — `429 Too Many Requests`**
-
-```json
-{
-  "message": "Please wait a moment and try again."
-}
-```
-
-> **Note:** There is a **60-second cooldown** between send requests.
-> The OTP code expires after **60 minutes**.
+> **Note:** OTP expires after **60 minutes**. There is a **60-second cooldown** between send requests.
 
 ---
 
@@ -548,226 +491,532 @@ Verify the user's email using the 6-digit OTP code.
 POST /api/v1/email-verification/verify
 ```
 
-**Headers**
+**Auth:** ✅ Required
 
-| Header | Required | Value |
-|---|---|---|
-| `Accept` | ✅ | `application/json` |
-| `Content-Type` | ✅ | `application/json` |
-| `Authorization` | ✅ | `Bearer {token}` |
+**Headers:**
 
-**Body Parameters**
+| Header | Required |
+|---|---|
+| `Authorization: Bearer {token}` | ✅ Yes |
+| `Content-Type: application/json` | ✅ Yes |
+
+**Body Fields:**
 
 | Field | Type | Required | Rules |
 |---|---|---|---|
-| `code` | string | ✅ | exactly 6 digits |
+| `code` | string | ✅ Yes | exactly 6 digits |
 
-**Request Example**
-
-```bash
-curl -X POST http://localhost:8000/api/v1/email-verification/verify \
-  -H "Accept: application/json" \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer 2|def456uvw..." \
-  -d '{
-    "code": "123456"
-  }'
+**Request Example:**
+```json
+{
+  "code": "123456"
+}
 ```
 
-**✅ Success — `200 OK`**
+**Responses:**
 
+| Code | Reason |
+|---|---|
+| `200` | Email verified successfully. |
+| `409` | Email is already verified. |
+| `404` | No verification code found. Must request a new one. |
+| `410` | Code has expired. Must request a new one. |
+| `422` | Invalid code. Returns remaining attempts count. |
+| `429` | Too many attempts (max 5). Code invalidated, must request new one. |
+| `401` | Missing or invalid token. |
+
+**Success Response:**
 ```json
 {
   "message": "Your email has been verified successfully."
 }
 ```
 
-**❌ Already Verified — `409 Conflict`**
-
+**Error Response (invalid code):**
 ```json
 {
-  "message": "Your email has already been verified."
-}
-```
-
-**❌ No Code Found — `404 Not Found`**
-
-```json
-{
-  "message": "No verification code found. Please request a new code."
-}
-```
-
-**❌ Code Expired — `410 Gone`**
-
-```json
-{
-  "message": "The verification code has expired. Please request a new code."
-}
-```
-
-**❌ Invalid Code — `422 Unprocessable Entity`**
-
-```json
-{
-  "message": "Invalid verification code. 3 attempts remaining."
-}
-```
-
-**❌ Too Many Attempts — `429 Too Many Requests`**
-
-```json
-{
-  "message": "Too many attempts. Please request a new code."
-}
-```
-
-> **Note:** Maximum **5 attempts** per OTP code. After exceeding, a new code must be requested.
-
----
-
-## Endpoints Summary
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| `POST` | `/api/v1/register` | ❌ | Register a new user |
-| `POST` | `/api/v1/login` | ❌ | Login and get token |
-| `POST` | `/api/v1/logout` | ✅ | Revoke current token |
-| `GET` | `/api/v1/profile` | ✅ | Get user profile |
-| `PUT` | `/api/v1/profile/email` | ✅ | Update email address |
-| `POST` | `/api/v1/email-verification/send` | ✅ | Send OTP code |
-| `POST` | `/api/v1/email-verification/verify` | ✅ | Verify email with OTP |
-
----
-
-## Localization (Multi-language Support)
-
-The API supports **English** and **Persian (Farsi)** responses.
-You can control the response language in three ways:
-
-### 1. Via `Accept-Language` Header (Recommended)
-
-Set the `Accept-Language` header in your request to get responses in your preferred language.
-
-**Example — English response:**
-
-```bash
-curl -X POST http://localhost:8000/api/v1/register \
-  -H "Accept: application/json" \
-  -H "Accept-Language: en" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "John",
-    "email": "john@example.com",
-    "password": "secret123",
-    "password_confirmation": "secret123"
-  }'
-```
-
-Response:
-```json
-{
-  "message": "Registered successfully."
-}
-```
-
-**Example — Persian response:**
-
-```bash
-curl -X POST http://localhost:8000/api/v1/register \
-  -H "Accept: application/json" \
-  -H "Accept-Language: fa" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "علی",
-    "email": "ali@example.com",
-    "password": "secret123",
-    "password_confirmation": "secret123"
-  }'
-```
-
-Response:
-```json
-{
-  "message": "ثبت‌نام با موفقیت انجام شد."
+  "message": "Invalid verification code. 4 attempts remaining."
 }
 ```
 
 ---
 
-### 2. Via `locale` Query Parameter
+### 8. List Posts (Public)
 
-You can also pass the language as a query parameter.
+Get a paginated list of published posts with optional search.
 
-**Example:**
-
-```bash
-# English
-GET http://localhost:8000/api/v1/profile?locale=en
-
-# Persian
-GET http://localhost:8000/api/v1/profile?locale=fa
+```
+GET /api/v1/posts
 ```
 
-**Validation error example with `locale=fa`:**
+**Auth:** ❌ Not required
 
-```bash
-curl -X POST "http://localhost:8000/api/v1/register?locale=fa" \
-  -H "Accept: application/json" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "",
-    "email": "invalid-email",
-    "password": "123"
-  }'
+**Headers:** None required
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Rules | Default |
+|---|---|---|---|---|
+| `search` | string | ❌ No | max: 255 | — |
+| `page` | integer | ❌ No | min: 1 | 1 |
+| `per_page` | integer | ❌ No | min: 1, max: 50 | 15 |
+
+**Request Example:**
+```
+GET /api/v1/posts?search=laravel&page=1&per_page=10
 ```
 
-Response:
-```json
-{
-  "message": "نام الزامی است.",
-  "errors": {
-    "name": [
-      "نام الزامی است."
-    ],
-    "email": [
-      "ایمیل وارد شده معتبر نیست."
-    ],
-    "password": [
-      "رمز عبور باید حداقل ۸ کاراکتر باشد."
-    ]
-  }
-}
-```
+**Responses:**
 
----
-
-### 3. Default via `APP_LOCALE`
-
-If no header or query parameter is provided, the language defaults to the value of `APP_LOCALE` in your `.env` file.
-
-```env
-APP_LOCALE=en
-APP_FALLBACK_LOCALE=en
-```
-
-### Priority Order
-
-| Priority | Source | Example |
-|---|---|---|
-| 1️⃣ | `Accept-Language` header | `Accept-Language: fa` |
-| 2️⃣ | `locale` query parameter | `?locale=fa` |
-| 3️⃣ | `APP_LOCALE` in `.env` | `APP_LOCALE=en` |
-
-### Supported Locales
-
-| Code | Language |
+| Code | Reason |
 |---|---|
-| `en` | English |
-| `fa` | Persian (فارسی) |
+| `200` | Returns paginated list of published posts. |
+| `422` | Validation failed (invalid page/per_page values). |
+
+**Success Response:**
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "title": "My Post",
+      "slug": "my-post",
+      "content": "...",
+      "excerpt": "...",
+      "image": null,
+      "image_url": null,
+      "status": "published",
+      "is_published": true,
+      "published_at": "2026-08-15T10:00:00.000000Z",
+      "author": {
+        "id": 1,
+        "name": "John Doe"
+      },
+      "created_at": "2026-08-15T09:00:00.000000Z",
+      "updated_at": "2026-08-15T10:00:00.000000Z"
+    }
+  ],
+  "links": { ... },
+  "meta": { ... }
+}
+```
 
 ---
 
-## License
+### 9. Show Post (Public)
 
-This project is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Get a single published post by its slug.
+
+```
+GET /api/v1/posts/{slug}
+```
+
+**Auth:** ❌ Not required
+
+**Headers:** None required
+
+**URL Parameters:**
+
+| Parameter | Type | Required |
+|---|---|---|
+| `slug` | string | ✅ Yes |
+
+**Responses:**
+
+| Code | Reason |
+|---|---|
+| `200` | Returns the post. |
+| `404` | Post not found or post is a draft (drafts are not publicly visible). |
+
+---
+
+### 10. My Posts 🔒
+
+Get all posts belonging to the authenticated user (both draft and published).
+
+```
+GET /api/v1/posts/me
+```
+
+**Auth:** ✅ Required
+
+**Headers:**
+
+| Header | Required |
+|---|---|
+| `Authorization: Bearer {token}` | ✅ Yes |
+
+**Responses:**
+
+| Code | Reason |
+|---|---|
+| `200` | Returns paginated list of user's posts. |
+| `401` | Missing or invalid token. |
+
+---
+
+### 11. My Published Posts 🔒
+
+Get only published posts of the authenticated user.
+
+```
+GET /api/v1/posts/published
+```
+
+**Auth:** ✅ Required
+
+**Headers:**
+
+| Header | Required |
+|---|---|
+| `Authorization: Bearer {token}` | ✅ Yes |
+
+**Responses:**
+
+| Code | Reason |
+|---|---|
+| `200` | Returns paginated list of user's published posts. |
+| `401` | Missing or invalid token. |
+
+---
+
+### 12. My Draft Posts 🔒
+
+Get only draft posts of the authenticated user.
+
+```
+GET /api/v1/posts/draft
+```
+
+**Auth:** ✅ Required
+
+**Headers:**
+
+| Header | Required |
+|---|---|
+| `Authorization: Bearer {token}` | ✅ Yes |
+
+**Responses:**
+
+| Code | Reason |
+|---|---|
+| `200` | Returns paginated list of user's draft posts. |
+| `401` | Missing or invalid token. |
+
+---
+
+### 13. Create Post 🔒
+
+Create a new post.
+
+```
+POST /api/v1/posts
+```
+
+**Auth:** ✅ Required
+
+**Headers:**
+
+| Header | Required |
+|---|---|
+| `Authorization: Bearer {token}` | ✅ Yes |
+| `Content-Type: application/json` | ✅ Yes (without image) |
+| `Content-Type: multipart/form-data` | ✅ Yes (with image) |
+
+**Body Fields:**
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `title` | string | ✅ Yes | max: 255 |
+| `content` | string | ✅ Yes | Markdown raw content |
+| `excerpt` | string | ❌ No | max: 500 |
+| `image` | file | ❌ No | jpg, jpeg, png, webp, gif — max: 4MB |
+| `status` | string | ❌ No | `draft` or `published`. Default: `draft` |
+
+**Request Example (JSON):**
+```json
+{
+  "title": "My First Post",
+  "content": "This is the content.",
+  "excerpt": "Short summary",
+  "status": "published"
+}
+```
+
+**Responses:**
+
+| Code | Reason |
+|---|---|
+| `201` | Post created successfully. |
+| `422` | Validation failed (missing title/content, invalid status, invalid image). |
+| `401` | Missing or invalid token. |
+
+**Success Response:**
+```json
+{
+  "data": {
+    "id": 5,
+    "title": "My First Post",
+    "slug": "my-first-post",
+    "content": "This is the content.",
+    "excerpt": "Short summary",
+    "image": null,
+    "image_url": null,
+    "status": "published",
+    "is_published": true,
+    "published_at": "2026-08-16T12:00:00.000000Z",
+    "author": null,
+    "created_at": "2026-08-16T12:00:00.000000Z",
+    "updated_at": "2026-08-16T12:00:00.000000Z"
+  },
+  "message": "Post created successfully."
+}
+```
+
+---
+
+### 14. Update Post 🔒
+
+Update an existing post. Only the post owner can update.
+
+```
+PUT /api/v1/posts/{post}
+```
+
+**Auth:** ✅ Required
+
+**Headers:**
+
+| Header | Required |
+|---|---|
+| `Authorization: Bearer {token}` | ✅ Yes |
+| `Content-Type: application/json` | ✅ Yes (without image) |
+| `Content-Type: multipart/form-data` | ✅ Yes (with image) |
+
+**URL Parameters:**
+
+| Parameter | Type | Required |
+|---|---|---|
+| `post` | integer (ID) | ✅ Yes |
+
+**Body Fields (all optional — send only what you want to change):**
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `title` | string | ❌ No | max: 255 (updates slug automatically) |
+| `content` | string | ❌ No | — |
+| `excerpt` | string | ❌ No | max: 500 (send `null` to clear) |
+| `image` | file | ❌ No | jpg, jpeg, png, webp, gif — max: 4MB (replaces existing) |
+| `remove_image` | boolean | ❌ No | `true` to delete current image |
+
+**Responses:**
+
+| Code | Reason |
+|---|---|
+| `200` | Post updated successfully. |
+| `403` | Not the post owner. |
+| `404` | Post not found. |
+| `422` | Validation failed. |
+| `401` | Missing or invalid token. |
+
+---
+
+### 15. Delete Post 🔒
+
+Delete a post. Only the post owner can delete.
+
+```
+DELETE /api/v1/posts/{post}
+```
+
+**Auth:** ✅ Required
+
+**Headers:**
+
+| Header | Required |
+|---|---|
+| `Authorization: Bearer {token}` | ✅ Yes |
+
+**URL Parameters:**
+
+| Parameter | Type | Required |
+|---|---|---|
+| `post` | integer (ID) | ✅ Yes |
+
+**Responses:**
+
+| Code | Reason |
+|---|---|
+| `200` | Post deleted successfully. |
+| `403` | Not the post owner. |
+| `404` | Post not found. |
+| `401` | Missing or invalid token. |
+
+**Success Response:**
+```json
+{
+  "message": "Post deleted successfully."
+}
+```
+
+---
+
+### 16. Publish Post 🔒
+
+Change a draft post to published status.
+
+```
+POST /api/v1/posts/{post}/publish
+```
+
+**Auth:** ✅ Required
+
+**Headers:**
+
+| Header | Required |
+|---|---|
+| `Authorization: Bearer {token}` | ✅ Yes |
+
+**URL Parameters:**
+
+| Parameter | Type | Required |
+|---|---|---|
+| `post` | integer (ID) | ✅ Yes |
+
+**Body Fields:** None
+
+**Responses:**
+
+| Code | Reason |
+|---|---|
+| `200` | Post published successfully. `published_at` is set. |
+| `409` | Post is already published. |
+| `403` | Not the post owner. |
+| `404` | Post not found. |
+| `401` | Missing or invalid token. |
+
+**Success Response:**
+```json
+{
+  "data": { ... },
+  "message": "Post published successfully."
+}
+```
+
+---
+
+### 17. Unpublish Post (Move to Draft) 🔒
+
+Change a published post back to draft status.
+
+```
+POST /api/v1/posts/{post}/draft
+```
+
+**Auth:** ✅ Required
+
+**Headers:**
+
+| Header | Required |
+|---|---|
+| `Authorization: Bearer {token}` | ✅ Yes |
+
+**URL Parameters:**
+
+| Parameter | Type | Required |
+|---|---|---|
+| `post` | integer (ID) | ✅ Yes |
+
+**Body Fields:** None
+
+**Responses:**
+
+| Code | Reason |
+|---|---|
+| `200` | Post moved to drafts. `published_at` is set to `null`. |
+| `409` | Post is already a draft. |
+| `403` | Not the post owner. |
+| `404` | Post not found. |
+| `401` | Missing or invalid token. |
+
+**Success Response:**
+```json
+{
+  "data": { ... },
+  "message": "Post moved to drafts."
+}
+```
+
+---
+
+### Endpoints Summary
+
+| # | Method | Endpoint | Auth | Description |
+|---|---|---|---|---|
+| 1 | `POST` | `/register` | ❌ | Register a new user |
+| 2 | `POST` | `/login` | ❌ | Login and get token |
+| 3 | `POST` | `/logout` | 🔒 | Revoke current token |
+| 4 | `GET` | `/profile` | 🔒 | Get user profile |
+| 5 | `PUT` | `/profile/email` | 🔒 | Update email address |
+| 6 | `POST` | `/email-verification/send` | 🔒 | Send OTP code |
+| 7 | `POST` | `/email-verification/verify` | 🔒 | Verify email with OTP |
+| 8 | `GET` | `/posts` | ❌ | List published posts (public) |
+| 9 | `GET` | `/posts/{slug}` | ❌ | Show single post (public) |
+| 10 | `GET` | `/posts/me` | 🔒 | My posts (all) |
+| 11 | `GET` | `/posts/published` | 🔒 | My published posts |
+| 12 | `GET` | `/posts/draft` | 🔒 | My draft posts |
+| 13 | `POST` | `/posts` | 🔒 | Create post |
+| 14 | `PUT` | `/posts/{post}` | 🔒 | Update post |
+| 15 | `DELETE` | `/posts/{post}` | 🔒 | Delete post |
+| 16 | `POST` | `/posts/{post}/publish` | 🔒 | Publish a draft post |
+| 17 | `POST` | `/posts/{post}/draft` | 🔒 | Unpublish (move to draft) |
+
+---
+
+### OTP Flow Diagram
+
+```
+Register ──► OTP auto-sent to email
+                │
+                ▼
+     POST /email-verification/send ◄── (if code lost/expired)
+                │
+                │  60s cooldown
+                ▼
+     POST /email-verification/verify
+                │
+        ┌───────┼───────┐
+        ▼       ▼       ▼
+     ✅ 200  ❌ 422  ❌ 429
+   Verified  Wrong   Too many
+             code    attempts
+             (5 max) (code deleted)
+```
+
+---
+
+### Post Status Lifecycle
+
+```
+┌─────────┐         POST /{post}/publish         ┌───────────┐
+│  DRAFT  │ ──────────────────────────────────►  │ PUBLISHED │
+└─────────┘                                       └───────────┘
+     ▲                                                  │
+     │            POST /{post}/draft                    │
+     └──────────────────────────────────────────────────┘
+```
+
+---
+
+### Development Notes
+
+| Item | Value |
+|---|---|
+| Mail driver (dev) | `log` — check `storage/logs/laravel.log` for OTP codes |
+| Database | SQLite (default) |
+| Seed test user | `php artisan db:seed` → `test@example.com` / `password` |
+| OTP TTL | 60 minutes |
+| OTP max attempts | 5 per code |
+| Resend cooldown | 60 seconds |
+| Image max size | 4 MB |
+| Supported image formats | jpg, jpeg, png, webp, gif |
