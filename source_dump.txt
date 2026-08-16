@@ -1,5 +1,5 @@
 ================================================
-DUMP SOURCE CODE - 2026-08-16 13:33:49
+DUMP SOURCE CODE - 2026-08-16 13:55:04
 Project: blog-api
 Path: /home/amirho3in/project/blog-api
 ================================================
@@ -11,6 +11,8 @@ Path: /home/amirho3in/project/blog-api
 |-- app
 |   |-- Enums
 |   |   `-- PostStatus.php
+|   |-- Events
+|   |   `-- UserRegistered.php
 |   |-- Http
 |   |   |-- Controllers
 |   |   |   |-- AuthController.php
@@ -37,6 +39,9 @@ Path: /home/amirho3in/project/blog-api
 |   |       |-- MessageResource.php
 |   |       |-- PostResource.php
 |   |       `-- UserResource.php
+|   |-- Listeners
+|   |   |-- LogUserRegistration.php
+|   |   `-- SendVerificationCodeOnRegistration.php
 |   |-- Mail
 |   |   `-- VerificationCodeMail.php
 |   |-- Models
@@ -58,6 +63,7 @@ Path: /home/amirho3in/project/blog-api
 |   |-- app.php
 |   |-- auth.php
 |   |-- cache.php
+|   |-- cors.php
 |   |-- database.php
 |   |-- filesystems.php
 |   |-- logging.php
@@ -125,8 +131,101 @@ Path: /home/amirho3in/project/blog-api
 |-- README.md
 `-- source_dump.txt
 
-34 directories, 83 files
+36 directories, 87 files
 
+================================================
+📄 FILE: app/Events/UserRegistered.php
+================================================
+<?php
+
+namespace App\Events;
+
+use App\Models\User;
+use Illuminate\Broadcasting\Channel;
+use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Broadcasting\PresenceChannel;
+use Illuminate\Broadcasting\PrivateChannel;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Foundation\Events\Dispatchable;
+use Illuminate\Queue\SerializesModels;
+
+class UserRegistered
+{
+    use Dispatchable, InteractsWithSockets, SerializesModels;
+    /**
+     * New user created
+     */
+    public function __construct(
+        public User $user,
+    ) {}
+}
+
+================================================
+📄 FILE: app/Listeners/LogUserRegistration.php
+================================================
+<?php
+
+namespace App\Listeners;
+
+use App\Events\UserRegistered;
+use Illuminate\Support\Facades\Log;
+
+class LogUserRegistration
+{
+    public function handle(UserRegistered $event): void
+    {
+        Log::info('User registered', [
+            'user_id' => $event->user->id,
+            'email'   => $event->user->email,
+            'name'    => $event->user->name,
+            'ip'      => request()->ip(),
+        ]);
+    }
+}
+================================================
+📄 FILE: app/Listeners/SendVerificationCodeOnRegistration.php
+================================================
+<?php
+
+namespace App\Listeners;
+
+use App\Events\UserRegistered;
+use App\Mail\VerificationCodeMail;
+use App\Models\EmailVerificationCode;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Mail;
+
+class SendVerificationCodeOnRegistration
+{
+    private const CODE_TTL_MINUTES = 60;
+    private const RESEND_COOLDOWN_SECONDS = 60;
+
+    public function handle(UserRegistered $event): void
+    {
+        $user = $event->user;
+
+        if ($user->hasVerifiedEmail()) {
+            return;
+        }
+
+        EmailVerificationCode::where('user_id', $user->id)
+            ->whereNull('verified_at')
+            ->delete();
+
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        EmailVerificationCode::create([
+            'user_id'    => $user->id,
+            'code'       => hash('sha256', $code),
+            'expires_at' => now()->addMinutes(self::CODE_TTL_MINUTES),
+        ]);
+
+        Mail::to($user->email)->send(
+            new VerificationCodeMail($user, $code, app()->getLocale())
+        );
+
+        Cache::put('otp-send:' . $user->id, true, self::RESEND_COOLDOWN_SECONDS);
+    }
+}
 ================================================
 📄 FILE: .editorconfig
 ================================================
@@ -152,10 +251,10 @@ indent_size = 4
 ================================================
 📄 FILE: .env.example
 ================================================
-APP_NAME=Laravel
+APP_NAME=Blog API
 APP_ENV=local
 APP_KEY=
-APP_DEBUG=true
+APP_DEBUG=false
 APP_URL=http://localhost:8000
 
 APP_LOCALE=en
@@ -1088,6 +1187,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Events\UserRegistered;
 use App\Http\Requests\User\UpdateEmailRequest;
 use App\Http\Resources\AuthResource;
 use App\Http\Resources\MessageResource;
@@ -1106,15 +1206,17 @@ class AuthController extends Controller
         $data = $request->validated();
 
         $user = User::create([
-            'name'     => $data['name'],
-            'email'    => $data['email'],
+            'name' => $data['name'],
+            'email' => $data['email'],
             'password' => Hash::make($data['password']),
         ]);
+
+        event(new UserRegistered($user));
 
         $token = $user->createToken('api')->plainTextToken;
 
         return (new AuthResource([
-            'user'  => $user,
+            'user' => $user,
             'token' => $token,
         ]))
             ->additional(['message' => __('messages.registered')])
@@ -1126,17 +1228,17 @@ class AuthController extends Controller
     {
         $credentials = $request->validated();
 
-        if (! Auth::attempt($credentials)) {
+        if (!Auth::attempt($credentials)) {
             return (new MessageResource(__('messages.invalid_credentials')))
                 ->response()
                 ->setStatusCode(401);
         }
 
-        $user  = Auth::user();
+        $user = Auth::user();
         $token = $user->createToken('api')->plainTextToken;
 
         return (new AuthResource([
-            'user'  => $user,
+            'user' => $user,
             'token' => $token,
         ]))
             ->additional(['message' => __('messages.logged_in')])
@@ -1154,7 +1256,7 @@ class AuthController extends Controller
         }
 
         $user->update([
-            'email'             => $request->validated('email'),
+            'email' => $request->validated('email'),
             'email_verified_at' => null,
         ]);
 
@@ -2209,6 +2311,10 @@ class PostPolicy
 
 namespace App\Providers;
 
+use App\Events\UserRegistered;
+use App\Listeners\LogUserRegistration;
+use App\Listeners\SendVerificationCodeOnRegistration;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -2226,7 +2332,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Event::listen(
+            UserRegistered::class,
+            [
+                SendVerificationCodeOnRegistration::class,
+                LogUserRegistration::class,
+            ]
+        );
     }
 }
 
@@ -2257,9 +2369,12 @@ exit($status);
 ================================================
 <?php
 
+use App\Http\Middleware\ForceJsonResponse;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Middleware\HandleCors;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -2271,8 +2386,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->api(prepend: [
-            \App\Http\Middleware\ForceJsonResponse::class,
-            \App\Http\Middleware\SetLocale::class,
+            ForceJsonResponse::class,
+            SetLocale::class,
+            HandleCors::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -11228,6 +11344,44 @@ return [
     */
 
     'serializable_classes' => false,
+
+];
+
+================================================
+📄 FILE: config/cors.php
+================================================
+<?php
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Cross-Origin Resource Sharing (CORS) Configuration
+    |--------------------------------------------------------------------------
+    |
+    | Here you may configure your settings for cross-origin resource sharing
+    | or "CORS". This determines what cross-origin operations may execute
+    | in web browsers. You are free to adjust these settings as needed.
+    |
+    | To learn more: https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS
+    |
+    */
+
+    'paths' => ['api/*', 'sanctum/csrf-cookie'],
+
+    'allowed_methods' => ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+
+    'allowed_origins' => ['*'], // Or you can add your front-end domain like this:  ['http://127.0.0.1:3000', 'http://localhost:3000']
+
+    'allowed_origins_patterns' => [],
+
+    'allowed_headers' => ['*'],
+
+    'exposed_headers' => [],
+
+    'max_age' => 0,
+
+    'supports_credentials' => false,
 
 ];
 

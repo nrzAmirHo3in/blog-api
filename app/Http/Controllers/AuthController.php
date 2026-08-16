@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Events\UserRegistered;
 use App\Http\Requests\User\UpdateEmailRequest;
 use App\Http\Resources\AuthResource;
 use App\Http\Resources\MessageResource;
@@ -22,15 +23,17 @@ class AuthController extends Controller
         $data = $request->validated();
 
         $user = User::create([
-            'name'     => $data['name'],
-            'email'    => $data['email'],
+            'name' => $data['name'],
+            'email' => $data['email'],
             'password' => Hash::make($data['password']),
         ]);
+
+        event(new UserRegistered($user));
 
         $token = $user->createToken('api')->plainTextToken;
 
         return (new AuthResource([
-            'user'  => $user,
+            'user' => $user,
             'token' => $token,
         ]))
             ->additional(['message' => __('messages.registered')])
@@ -42,17 +45,17 @@ class AuthController extends Controller
     {
         $credentials = $request->validated();
 
-        if (! Auth::attempt($credentials)) {
+        if (!Auth::attempt($credentials)) {
             return (new MessageResource(__('messages.invalid_credentials')))
                 ->response()
                 ->setStatusCode(401);
         }
 
-        $user  = Auth::user();
+        $user = Auth::user();
         $token = $user->createToken('api')->plainTextToken;
 
         return (new AuthResource([
-            'user'  => $user,
+            'user' => $user,
             'token' => $token,
         ]))
             ->additional(['message' => __('messages.logged_in')])
@@ -70,7 +73,7 @@ class AuthController extends Controller
         }
 
         $user->update([
-            'email'             => $request->validated('email'),
+            'email' => $request->validated('email'),
             'email_verified_at' => null,
         ]);
 

@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use App\Events\UserRegistered;
+use App\Listeners\LogUserRegistration;
+use App\Listeners\SendVerificationCodeOnRegistration;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +23,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Event::listen(
+            UserRegistered::class,
+            [
+                SendVerificationCodeOnRegistration::class,
+                LogUserRegistration::class,
+            ]
+        );
     }
 }
