@@ -23,6 +23,10 @@ class PostResource extends JsonResource
             'status'       => $this->status->value,
             'is_published' => $this->isPublished(),
             'published_at' => $this->published_at?->toISOString(),
+            'author'       => $this->whenLoaded('user', fn () => [
+                'id'   => $this->user->id,
+                'name' => $this->user->name,
+            ]),
             'created_at'   => $this->created_at?->toISOString(),
             'updated_at'   => $this->updated_at?->toISOString(),
         ];

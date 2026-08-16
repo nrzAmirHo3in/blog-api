@@ -13,13 +13,53 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use App\Http\Requests\Post\ListPostsRequest;
 
 class PostController extends Controller
 {
+
     /**
-     * GET /api/v1/posts/me — همه پست‌های کاربر
+     * GET /api/v1/posts?page=1&search=laravel — لیست عمومی + جستجو
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(ListPostsRequest $request): AnonymousResourceCollection
+    {
+        $search = trim((string) $request->validated('search', ''));
+        $perPage = (int) $request->validated('per_page', 15);
+
+        $posts = $search !== ''
+            ? Post::search($search)
+                ->query(fn($query) => $query->published()->with('user')->latest('published_at'))
+                ->paginate($perPage)
+            : Post::query()
+                ->published()
+                ->with('user')
+                ->latest('published_at')
+                ->paginate($perPage);
+
+        return PostResource::collection($posts);
+    }
+
+    /**
+     * GET /api/v1/posts/{post:slug} — نمایش عمومی یک پست با اسلاگ
+     */
+    public function show(Request $request, Post $post): JsonResponse|PostResource
+    {
+        // پست پیش‌نویس نباید عمومی دیده شود
+        if ($post->isDraft()) {
+            return (new MessageResource(__('messages.post_not_found')))
+                ->response()
+                ->setStatusCode(404);
+        }
+
+        $post->load('user');
+
+        return new PostResource($post);
+    }
+
+    /**
+     * GET /api/v1/posts/me — پست‌های خود کاربر (همان index قبلی)
+     */
+    public function mine(Request $request): AnonymousResourceCollection
     {
         $posts = $request->user()
             ->posts()
@@ -69,11 +109,11 @@ class PostController extends Controller
             : PostStatus::Draft;
 
         $post = new Post([
-            'title'   => $data['title'],
-            'slug'    => $this->generateUniqueSlug($data['title']),
+            'title' => $data['title'],
+            'slug' => $this->generateUniqueSlug($data['title']),
             'content' => $data['content'],
             'excerpt' => $data['excerpt'] ?? null,
-            'status'  => $status,
+            'status' => $status,
         ]);
 
         if ($status === PostStatus::Published) {
@@ -103,7 +143,7 @@ class PostController extends Controller
 
         if (isset($data['title'])) {
             $post->title = $data['title'];
-            $post->slug  = $this->generateUniqueSlug($data['title'], $post->id);
+            $post->slug = $this->generateUniqueSlug($data['title'], $post->id);
         }
 
         if (isset($data['content'])) {
@@ -198,17 +238,17 @@ class PostController extends Controller
     {
         $base = Str::slug($title);
 
-        if ($base === '') {
-            $base = 'post-' . Str::lower(Str::random(6));
+        if ($base === '' || in_array($base, ['me', 'published', 'draft'], true)) {
+            $base = ($base === '' ? 'post' : $base) . '-' . Str::lower(Str::random(6));
         }
 
-        $slug   = $base;
+        $slug = $base;
         $suffix = 2;
 
         while (
             Post::query()
                 ->where('slug', $slug)
-                ->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))
+                ->when($ignoreId, fn($q) => $q->whereKeyNot($ignoreId))
                 ->exists()
         ) {
             $slug = "{$base}-{$suffix}";

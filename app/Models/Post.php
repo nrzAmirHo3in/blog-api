@@ -7,10 +7,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Laravel\Scout\Searchable;
 
 class Post extends Model
 {
-    use HasFactory;
+    use HasFactory, Searchable;
 
     protected $fillable = [
         'user_id',
@@ -26,7 +27,7 @@ class Post extends Model
     protected function casts(): array
     {
         return [
-            'status'       => PostStatus::class,
+            'status' => PostStatus::class,
             'published_at' => 'datetime',
         ];
     }
@@ -65,7 +66,7 @@ class Post extends Model
     public function markAsPublished(): void
     {
         $this->forceFill([
-            'status'       => PostStatus::Published,
+            'status' => PostStatus::Published,
             'published_at' => $this->published_at ?? now(), // تاریخ اولین انتشار حفظ می‌شود
         ])->save();
     }
@@ -73,8 +74,26 @@ class Post extends Model
     public function markAsDraft(): void
     {
         $this->forceFill([
-            'status'       => PostStatus::Draft,
+            'status' => PostStatus::Draft,
             'published_at' => null,
         ])->save();
+    }
+
+    public function shouldBeSearchable(): bool
+    {
+        return $this->isPublished();
+    }
+
+    /**
+     * فیلدهایی که جستجو روی آن‌ها انجام می‌شود
+     */
+    public function toSearchableArray(): array
+    {
+        return [
+            'id' => $this->id,
+            'title' => $this->title,
+            'excerpt' => $this->excerpt ?? '',
+            'content' => $this->content,
+        ];
     }
 }
