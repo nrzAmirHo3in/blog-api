@@ -1,6 +1,6 @@
-# Laravel Auth API
+# Laravel Blog API
 
-A RESTful API built with **Laravel 13** and **Sanctum** that includes user authentication, email verification via OTP codes, and profile management.
+A RESTful blog API built with Laravel 13 & Sanctum. featuring token-based auth, OTP email verification, post management with publish/draft workflow, full-text search, and multi-language support (EN/FA).
 
 ---
 
