@@ -28,6 +28,7 @@ return [
     'post_unpublished'         => 'پست به پیش‌نویس‌ها منتقل شد.',
     'post_already_published'   => 'این پست قبلاً منتشر شده است.',
     'post_already_draft'       => 'این پست هم‌اکنون در حالت پیش‌نویس است.',
+    'post_not_found'           => 'پست یافت نشد.',
 
     // Email subject
     'verification_email_subject' => 'کد تأیید ایمیل | :app',

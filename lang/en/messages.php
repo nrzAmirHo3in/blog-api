@@ -28,6 +28,7 @@ return [
     'post_unpublished'         => 'Post moved to drafts.',
     'post_already_published'   => 'This post is already published.',
     'post_already_draft'       => 'This post is already a draft.',
+    'post_not_found'           => 'Post not found.',
 
     // Email subject
     'verification_email_subject' => 'Email Verification Code | :app',

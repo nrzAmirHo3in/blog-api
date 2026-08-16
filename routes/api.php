@@ -11,12 +11,6 @@ Route::prefix('v1')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);
 
-    // ---------- Public Posts ----------
-    Route::prefix('posts')->group(function () {
-        Route::get('/', [PostController::class, 'index']);            // ?page=1&search=laravel
-        Route::get('/{post:slug}', [PostController::class, 'show']);  // نمایش با اسلاگ
-    });
-
     // ---------- Private Routes ----------
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
@@ -40,6 +34,12 @@ Route::prefix('v1')->group(function () {
             Route::delete('/{post}', [PostController::class, 'destroy']);
             Route::post('/{post}/publish', [PostController::class, 'publish']);
             Route::post('/{post}/draft', [PostController::class, 'unpublish']);
+        });
+
+        // ---------- Public Posts ----------
+        Route::prefix('posts')->group(function () {
+            Route::get('/', [PostController::class, 'index']);
+            Route::get('/{post:slug}', [PostController::class, 'show']);
         });
     });
 });

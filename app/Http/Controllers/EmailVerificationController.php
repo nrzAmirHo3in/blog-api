@@ -96,7 +96,8 @@ class EmailVerificationController extends Controller
         }
 
         if (!hash_equals($otp->code, hash('sha256', $request->input('code')))) {
-            $otp->increment('attempts');
+            $otp->attempts++;
+            $otp->save();
             $remaining = self::MAX_ATTEMPTS - $otp->attempts;
 
             return (new MessageResource(__('messages.invalid_code', ['remaining' => $remaining])))
